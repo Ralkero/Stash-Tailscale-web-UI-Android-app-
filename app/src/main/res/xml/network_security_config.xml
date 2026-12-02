@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android cannot express "the Tailscale address range" here, so cleartext is
+  permitted at the platform level and restricted in code instead: every request
+  the app makes goes through one OkHttp client whose interceptor rejects plain
+  HTTP to anything that is not a Tailscale address (see HostPolicy in Data.kt).
+-->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">100.102.126.109</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
-

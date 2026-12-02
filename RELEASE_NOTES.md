@@ -1,104 +1,47 @@
-# Stash Tailscale Web UI Android App v1.8.0
+# Stash for Android v2.0.0
 
-Private Android WebView wrapper for accessing Stash through Tailscale.
+The app is now a native Android app instead of a WebView wrapper around the Stash web UI. It talks to Stash's GraphQL API directly over Tailscale and needs no extra server.
 
-## v1.8.0 Audio Mini-Player Update
+It has a new app ID (`com.localstash.app`) and a new signing key, so it installs **next to** the v1.x wrapper instead of updating it. You can keep the wrapper as a fallback or uninstall it.
 
-- Adds a compact bottom mini-player when a Stash native audio item starts playing.
-- Shows cover art, title, author/subtitle text, current time, duration, scrubber, play/pause, 10-second skip controls, playback speed, and close.
-- Attaches to Stash's existing WaveSurfer-backed audio element while the audio detail page is open.
-- Migrates active playback to a hidden WebView audio element before SPA route changes so audio continues while browsing.
-- Keeps video playback controls, Tailscale-only networking, authentication, and Android permissions unchanged.
+## New
 
-## v1.7.0 Fullscreen and Startup Update
+- Library menu that slides in from the screen edge (left or right, set in Settings) listing every category with counts: Scenes, Performers, Studios, Groups, Tags, Markers, Galleries, Images, and Audio when the server supports it.
+- A separate page for each category, each with its own grid, sorting, search and filters.
+- Detail pages for performers, studios, tags and groups, with tabs for their scenes, galleries, images and related items.
+- Home screen with Continue watching, Recently added, and filters pinned with "Save to Home".
+- Search across scenes, performers, studios, groups, tags and galleries.
+- Native video player (Media3 / ExoPlayer): quality, speed and sizing controls, immersive fullscreen, marker list, and automatic fallback to a Stash transcode when the phone cannot decode the original file.
+- Resume position and play count saved to Stash (can be turned off), and scene ratings.
+- Full-screen image viewer with swipe and zoom.
+- Audio mini-player that keeps playing while you browse.
 
-- Makes Video.js fullscreen use Android immersive fullscreen, including status bar, navigation bar, and display-cutout space.
-- Adds Fit, Fill / Crop, Zoom 110%, Zoom 125%, and Stretch video sizing controls.
-- Keeps the chosen sizing mode across videos for the current app session.
-- Adds left/right swipe navigation to image-gallery lightboxes without intercepting vertical or multi-touch gestures.
-- Opens the first Scenes page on each fresh launch instead of restoring stale pagination or detail routes.
-- Includes the v1.6.1 source-resolution filtering fix for the quality menu.
+## Carried over from the wrapper
 
-## v1.6.1 Source Resolution Filtering
+- Quality choices limited to the file's own resolution, with Source always available.
+- Fit, Fill / crop, Zoom 110%, Zoom 125% and Stretch sizing.
+- Quality, speed and sizing choices kept for later videos while the app is open.
+- "Prefer mobile transcodes" setting (starts videos at 720p).
+- Tailscale-only networking. No port forwarding and no public exposure.
 
-- Shows only quality choices at or below the current video's source resolution.
-- Always keeps Source available.
-- Caps a higher session-persisted choice when the next video has a lower source resolution.
+## Not included
 
-## v1.6.0 Playback Quality Update
+- Editing metadata, scans and other tasks, plugins, and Stash's settings pages. Settings has an entry that opens the Stash web UI in your browser for these.
+- A play queue.
+- Audio keeps playing only while the app is open; there is no background playback or notification controls.
 
-- Adds a gear immediately to the left of playback speed in the Video.js control bar.
-- Offers Source, 4K, 1080P, 720P, and 480P on every scene player.
-- Preserves playback position and play/pause state when changing quality.
-- Keeps a manual quality choice active across later videos for the current app session.
-- Uses Stash's native source objects when available and its authenticated MP4 transcode endpoint for choices omitted by the server UI.
+## Security changes
 
-## v1.5.0 Responsiveness Update
+- Plain HTTP is allowed only to Tailscale addresses (`100.64.0.0/10`, Tailscale's IPv6 prefix, `*.ts.net`); other addresses must use HTTPS. v1.x allowed plain HTTP to one fixed address. The rule is now enforced in the app's single HTTP client rather than in Android's network security config.
+- If Stash requires a login, the app signs in through Stash's login form. The password is not stored. The session cookie is stored encrypted with an Android Keystore key.
+- The app now also declares `ACCESS_NETWORK_STATE`, required by the media and image libraries.
 
-- Consolidates three page-wide enhancement observers into one coordinated scheduler with scoped navbar and video-player observation.
-- Removes a rapid-navigation race that could reload an older destination after a newer tab tap.
-- Uses SPA navigation when Search is opened from Images, Performers, or another overflow destination.
-- Adds native ripple feedback, route-aware bottom-tab selection, a dark loading background, and a thin full-load progress indicator.
-- Reduces the measured scene-scroll jank rate from 0.81% to 0.34%, median frame time from 9 ms to 5 ms, and p95 from 10 ms to 8 ms in the same device benchmark.
+## Testing
 
-## v1.4.0 Menu Density Update
-
-- Narrows the overflow panel so destination rows use nearly all available horizontal space.
-- Promotes Settings from the icon-only utility footer to a full gear-and-label list entry.
-- Keeps the remaining utility actions in a separated compact footer.
-
-## v1.3.0 Compact Menu Update
-
-- Changes the top-right Stash overflow menu from a large square grid to a narrow vertical list.
-- Keeps each destination's existing Stash icon and label in a compact, touch-friendly row.
-- Keeps utility actions grouped in a small footer below the destination list.
-
-## v1.2.0 Navigation Update
-
-- Removes Stash's redundant persistent mobile toolbar from the bottom of the WebView.
-- Moves Stash's existing hamburger control to a compact top-right overlay.
-- Keeps Images, Markers, Galleries, Performers, Statistics, Settings, Help, Donate, and Logout in the expanded menu.
-- Hides Scenes, Groups, Studios, and Tags from that menu because they are already available in the native bottom toolbar.
-- Reclaims the page space previously reserved for Stash's bottom toolbar.
-
-## Included
-
-- Kotlin Android WebView wrapper for `http://100.102.126.109:9999/`.
-- Bottom navigation for Scenes, Groups, Studios, Tags, and contextual Search.
-- Swipe-down native toolbar for Refresh, Status, Settings, and Logout.
-- WebView cookie/session support for normal Stash login.
-- Stash display mode persistence for scene lists.
-- Fullscreen WebView video support.
-- Custom Stash app icon.
-- Local Android bootstrap/build scripts.
-
-## v1.1.0 Optimization Update
-
-- Fresh installs now use Stash's original direct stream by default; existing playback preferences are preserved.
-- Mobile 480p/720p playback uses Stash's native Video.js source selection without an Android byte proxy.
-- Repeated navigation uses Stash's SPA router with a full-load fallback.
-- Search focus and scene display synchronization perform fewer delayed injections.
-- Cookie persistence flushes when the app pauses instead of after every navigation.
-- WebView caching continues to honor Stash's HTTP cache headers so upgrades do not leave stale UI assets.
-- Release builds now use optimized R8 shrinking.
-
-## Security Notes
-
-- Tailscale remains external and must be connected on Android.
-- No router port forwarding is used.
-- No public Stash exposure is configured.
-- No Stash passwords, API keys, or credentials are stored by the wrapper.
-- Android cleartext HTTP is limited to the configured Tailscale IP.
+Tested in an Android 14 emulator against Stash v0.31.1 with no login configured: browsing every category, filters, search, original and transcoded playback, fullscreen for portrait and landscape videos, the image viewer, audio, and both drawer sides. The login screen and gesture-navigation edge swipe have not been exercised on a real device.
 
 ## Artifacts
 
-- `Stash-Wrapper-v1.8.0.apk`: R8-optimized APK signed for seamless updates from earlier versions.
-- `Stash-Tailscale-web-UI-Android-app-v1.8.0-source.zip`: clean project source archive.
-- `SHA256SUMS.txt`: SHA-256 checksums for both release artifacts.
-
-## Phone Setup
-
-1. Install and connect Tailscale on Android.
-2. Install the APK.
-3. Open the app.
-4. Log in with Stash normally.
+- `Stash-v2.0.0.apk`: R8-optimized release APK.
+- `Stash-Tailscale-web-UI-Android-app-v2.0.0-source.zip`: project source archive.
+- `SHA256SUMS.txt`: SHA-256 checksums for both.

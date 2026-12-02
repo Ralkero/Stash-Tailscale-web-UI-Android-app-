@@ -1,128 +1,87 @@
-# Android Stash Wrapper
+# Stash for Android
 
-Private Android WebView wrapper for the Stash instance reachable over Tailscale.
+A native Android companion app for a private [Stash](https://github.com/stashapp/stash) library reached over Tailscale.
 
-Default server:
+From version 2.0 this is a self-contained app, not a WebView wrapper. Its screens are written in Kotlin with Jetpack Compose and filled directly from Stash's own GraphQL API. Video and audio play in Android's media player (Media3 / ExoPlayer) from Stash's existing stream endpoints. There is no extra server: the only things involved are the Tailscale app on the phone and the Stash you already run.
 
-```text
-http://100.102.126.109:9999/
-```
+The last wrapper release is [v1.8.0](https://github.com/Ralkero/Stash-Tailscale-web-UI-Android-app-/releases/tag/v1.8.0). The native app has its own app ID (`com.localstash.app`), so it installs next to the wrapper rather than replacing it.
+
+## What it does
+
+- **Library menu.** Swipe in from the screen edge, or tap the menu button in the bottom dock, to see every category with its item count: Scenes, Performers, Studios, Groups, Tags, Markers, Galleries, Images, and Audio when the server supports it. Settings chooses whether the menu opens from the left or right edge.
+- **A page per category.** Each category opens its own page with its own grid, sorting, search and filters. Performers, studios, tags and groups open a detail page with tabs for their scenes, galleries, images and so on.
+- **Home.** Continue watching, recently added scenes, and filters you have pinned with "Save to Home".
+- **Filters.** Sort order, resolution, rating, tags, performers, studios, unwatched, in progress, has markers, and favourites, depending on the category.
+- **Search.** One search across scenes, performers, studios, groups, tags and galleries.
+- **Player.** Quality (Source, plus Stash transcodes below the file's own resolution), speed, and sizing (Fit, Fill / crop, Zoom 110%, Zoom 125%, Stretch). These choices carry over to the next video while the app is open. Fullscreen is immersive and rotates for landscape videos. Markers are listed under the player and jump to their time. If the phone cannot decode the original file, the app switches to a Stash transcode automatically.
+- **Watch progress.** Resume position and play count are saved to Stash, as the web player does. This can be turned off in Settings.
+- **Ratings.** Rate a scene from its page.
+- **Images.** Full-screen viewer with swipe between images, pinch and double-tap zoom.
+- **Audio.** A mini-player above the dock keeps playing while you browse (on servers with native audio support).
+
+Not in the app: editing metadata, scanning and other tasks, plugins, and Stash's settings. Settings has an "Open Stash web UI in browser" entry for those.
+
+## Edge swipe and Android's back gesture
+
+With gesture navigation, Android reserves both screen edges for Back and lets an app claim at most 200dp of each edge. The app claims a strip in the middle of the chosen edge for the menu swipe; a swipe that starts just inside the edge also works anywhere on the page. With 3-button navigation the whole edge works. The menu button in the dock always works.
 
 ## Security model
 
-- Tailscale remains external and must be connected on the phone.
-- The app stores only the Stash server URL.
-- The app stores only one playback preference: whether to prefer Stash's lower-resolution stream endpoints.
-- It does not store Stash passwords, API keys, or cookies outside the normal Android WebView cookie store.
-- It does not use `addJavascriptInterface`.
-- The manifest requests only `android.permission.INTERNET`.
-- Cleartext HTTP is allowed only for `100.102.126.109`; other custom servers must use HTTPS.
-
-## Mobile playback
-
-Fresh installs default to Stash's original direct stream. Existing installs keep their saved playback preference during an update.
-
-While a video is open, tap the gear immediately to the left of playback speed to switch quality. The menu always includes Source, then only the transcode resolutions at or below that video's source resolution. The wrapper keeps the current playback position and play/pause state while changing quality. A manual choice remains active for later videos during the current app session, capped to each video's source resolution, and takes priority over the automatic mobile-playback preference.
-
-For slower remote connections, open the hidden toolbar, tap Settings, and enable "Prefer mobile playback transcodes." The wrapper selects Stash's native MP4 source directly inside its Video.js player instead of proxying video bytes through Android:
-
-```text
-/scene/<id>/stream.mp4?resolution=STANDARD_HD
-```
-
-The Settings screen can still choose the automatic startup preference. The in-player gear exposes all requested resolutions even when Stash hides higher choices because of its global maximum-transcode setting. If Stash cannot construct a stream for a scene, its normal source remains available. All traffic remains private inside Tailscale.
-
-## Fullscreen and video sizing
-
-The Video.js fullscreen button enters Android immersive fullscreen and hides both system bars until you swipe from an edge or exit fullscreen. The size button immediately to the left of fullscreen offers Fit, Fill / Crop, Zoom 110%, Zoom 125%, and Stretch. The selected size mode remains active for later videos during the current app session.
-
-Each fresh app launch opens the first Scenes page. Login cookies and scene display mode are still retained, but stale pagination and the previously visited detail page are not restored.
-
-## Gallery gestures
-
-Open an image in Stash's lightbox, then swipe left for the next image or right for the previous image. The wrapper only handles deliberate horizontal single-finger swipes inside the lightbox image area; vertical motion, taps, controls, and pinch gestures keep their normal behavior.
-
-## Audio mini-player
-
-When a Stash native audio item starts playing, the wrapper shows a compact bottom mini-player with cover art, title, author text, scrubber, play/pause, 10-second skip controls, speed, and close.
-
-The mini-player attaches to Stash's existing WaveSurfer-backed HTML audio element while you are on the audio detail page. Before SPA navigation tears that page down, it migrates the current stream into a hidden WebView audio element so playback and the mini-player can continue while you browse.
-
-Configure Stash's native transcode settings from this project:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\configure-stash-mobile-transcodes.ps1 -Apply
-```
-
-Queue a small validation job for one scene:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\configure-stash-mobile-transcodes.ps1 -Apply -GenerateSceneId 404
-```
-
-Queue the whole library only when the PC can run for a long time and you have enough disk space:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\configure-stash-mobile-transcodes.ps1 -Apply -GenerateAll
-```
-
-## Build
-
-After the Android command-line tools, SDK, JDK, and Gradle wrapper are available:
-
-```powershell
-.\gradlew.bat assembleDebug
-.\gradlew.bat lintDebug
-```
-
-If SDK package installation stops at license acceptance, run:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\accept-android-sdk-licenses.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\bootstrap-android-toolchain.ps1
-```
-
-Debug APK:
-
-```text
-app\build\outputs\apk\debug\app-debug.apk
-```
-
-## Private release APK
-
-To create a local release keystore and signed APK without storing passwords in files:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build-release.ps1
-```
-
-The script prompts for keystore/key passwords. The keystore is created under `signing\`, which is ignored by `.gitignore`.
-
-Release APK:
-
-```text
-app\build\outputs\apk\release\app-release.apk
-```
+- Tailscale remains external and must be connected on the phone. Nothing is exposed publicly and no port forwarding is used.
+- **Plain HTTP is only allowed to Tailscale addresses**: `100.64.0.0/10`, Tailscale's IPv6 prefix, and MagicDNS names under `ts.net`. Any other address must use HTTPS. Android's network security config cannot express an address range, so this rule is enforced in code: every request (API, images, video) goes through one HTTP client that rejects anything else. See `HostPolicy` in `Data.kt`.
+- **Login.** If your Stash requires a login, the app posts your username and password to Stash's normal login form once. The password is never stored. The session cookie Stash returns is stored encrypted with a key held in the Android Keystore. "Log out" deletes it. If your Stash has no login, nothing is stored but the server address.
+- The app stores the server address, your settings, and filters you saved to Home. Android backup is disabled.
+- No API key is used and no WebView is embedded.
+- Permissions: `INTERNET`, plus `ACCESS_NETWORK_STATE`, which the media and image libraries declare to detect connectivity.
 
 ## Phone install
 
-1. Install/open Tailscale on Android.
-2. Confirm the phone is connected to the same tailnet.
-3. Install the APK.
-4. Open the Stash app.
-5. Log in with Stash's normal login screen.
+1. Install Tailscale on the phone and connect it to your tailnet.
+2. Install the APK from the [latest release](https://github.com/Ralkero/Stash-Tailscale-web-UI-Android-app-/releases/latest).
+3. Open Stash, confirm the server address (default `http://100.102.126.109:9999/`), and connect.
+4. Sign in if your Stash asks for it.
 
-## Runtime controls
+Stash must listen on an address the phone can reach over Tailscale, not only on `127.0.0.1`.
 
-- The persistent bottom toolbar opens Scenes, Groups, Studios, Tags, and contextual Search.
-- Stash's hamburger menu is pinned to the top-right and presents the remaining destinations plus Settings as a compact icon list, with secondary utility actions below.
-- `Refresh`: reloads the WebView.
-- `Status`: checks whether the Stash URL is reachable.
-- `Settings`: changes the server URL.
-- `Logout`: clears WebView cookies and reloads Stash.
+## Build
 
-## Responsiveness
+Requirements: JDK 17 and the Android SDK (platform 35, build-tools 35). Point `local.properties` at the SDK with `sdk.dir=...`.
 
-- Bottom destinations and contextual Search use Stash's SPA router instead of reloading the WebView.
-- Wrapper DOM enhancements share one frame-coalesced scheduler and scope observation to the navbar and active video player.
-- Full page loads use a thin progress indicator; SPA transitions remain immediate.
+```bash
+./gradlew assembleDebug
+```
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+On Windows, `tools\bootstrap-android-toolchain.ps1` and `tools\accept-android-sdk-licenses.ps1` set up the toolchain, and `gradlew.bat` replaces `./gradlew`.
+
+### Build types
+
+- `debug`: unshrunk; may also connect to the emulator's host loopback (`10.0.2.2`) over plain HTTP for testing.
+- `qa`: the release build with the same R8 shrinking, signed with the debug key, installable next to the real app, also allowed to use the emulator loopback.
+- `release`: shrunk and signed with your release key. Tailscale-only for plain HTTP.
+
+### Release signing
+
+Signing details live outside the repository in a properties file:
+
+```properties
+storeFile=/absolute/path/to/keystore.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+The build reads it from `~/.config/stash-android/signing.properties`, or from the path in the `STASH_SIGNING_PROPERTIES` environment variable.
+
+```bash
+./gradlew assembleRelease
+```
+
+Updates only install over an existing copy if they are signed with the same key, so keep the keystore and its properties file backed up.
+
+## Stash transcode settings
+
+`tools\configure-stash-mobile-transcodes.ps1` is unchanged from the wrapper releases. It configures Stash's own transcode settings and can pre-generate transcodes; the app's quality menu uses Stash's live transcodes and does not require it.

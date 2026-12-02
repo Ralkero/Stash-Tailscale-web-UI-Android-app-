@@ -1,4 +1,18 @@
-# Stash Tailscale Web UI Android App Release Artifacts
+# Stash for Android Release Artifacts
+
+## v2.0.0
+
+- APK: `Stash-v2.0.0.apk`
+- Source: `Stash-Tailscale-web-UI-Android-app-v2.0.0-source.zip`
+- Checksums: `SHA256SUMS.txt`
+
+```text
+f62cdeb2438f7dbc9ff6cf75ffc156dc4c4ae1296688080a41b90678539b9223  Stash-v2.0.0.apk
+```
+
+The source archive's checksum is listed in `SHA256SUMS.txt` on the release, since this file is part of that archive.
+
+First native release: a Jetpack Compose app that reads Stash's GraphQL API directly over Tailscale, replacing the WebView wrapper. It uses a new app ID (`com.localstash.app`) and a new signing certificate (SHA-256 `477cba46b921abe2903a7508d9bbb2ec0a72f4f3d6f645494ab06b2f840f7fe4`), so it installs alongside v1.x rather than updating it.
 
 ## v1.8.0
 
@@ -83,4 +97,4 @@ The APK is an R8-optimized release build signed with the certificate used by v1.
 - Stash remains reachable only through Tailscale.
 - No router forwarding or public exposure is configured.
 - No Stash credentials or signing passwords are included.
-- Android cleartext HTTP remains restricted to `100.102.126.109`.
+- From v2.0.0, plain HTTP is restricted to Tailscale addresses; v1.x restricted it to `100.102.126.109`.
