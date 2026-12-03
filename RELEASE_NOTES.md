@@ -1,3 +1,24 @@
+# Stash for Android v2.1.0
+
+Installs as an update over v2.0.x; your sign-in and settings are kept.
+
+## Pinch to resize scene thumbnails
+
+- On any scene list, pinch to make thumbnails smaller or spread your fingers to make them bigger, from one large thumbnail per row down to five small ones. The size is remembered.
+- Pinch once more past the smallest size to switch to a **detail list**, like a file manager's details view: thumbnail, name, franchise, length, resolution and file size, plus date on wide screens. Tap a column heading to sort by it, and again to reverse. Spread your fingers to go back to thumbnails.
+- Scenes can also be sorted by Resolution and Size from the sort sheet.
+
+## Edit scene metadata
+
+- On a scene's page, tap the title, franchise, date, details, performers, authors, characters or galleries to change them. Empty fields show an Add button. Changes are saved to Stash immediately.
+- Tapping a performer, character or other linked item now opens its editor; each item in the editor has a button to open its page.
+- Markers, code, director and links are not editable yet.
+
+## Fixes
+
+- File sizes under 1 MB show in KB.
+- Watch-progress tracking no longer restarts, or counts a second play, when a scene reloads after an edit.
+
 # Stash for Android v2.0.1
 
 Installs as an update over v2.0.0; your sign-in and settings are kept.

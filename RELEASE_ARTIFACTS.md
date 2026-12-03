@@ -1,5 +1,17 @@
 # Stash for Android Release Artifacts
 
+## v2.1.0
+
+- APK: `Stash-v2.1.0.apk`
+- Source: `Stash-Tailscale-web-UI-Android-app-v2.1.0-source.zip`
+- Checksums: `SHA256SUMS.txt`
+
+```text
+4d3304f327cc3f634991b6f5c88c5495370484613d4a06714d6308e197774e4d  Stash-v2.1.0.apk
+```
+
+Adds pinch-to-resize scene grids, a detail list view, and scene metadata editing. Same signing certificate as v2.0.0, so it installs as an update.
+
 ## v2.0.1
 
 - APK: `Stash-v2.0.1.apk`
