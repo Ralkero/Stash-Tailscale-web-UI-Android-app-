@@ -242,14 +242,19 @@ private fun Rail(items: List<Item>) {
 // Search
 // ---------------------------------------------------------------------------
 
+private fun searchKinds(kinds: List<Kind>): String {
+    val names = kinds.map { it.label.lowercase() }
+    return if (names.size < 2) names.joinToString() else names.dropLast(1).joinToString(", ") + " and " + names.last()
+}
+
 @Composable
 fun SearchScreen() {
     var q by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Pair<Kind, Page>>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     val kinds = remember {
-        listOf(Kind.SCENE, Kind.PERFORMER, Kind.STUDIO, Kind.GROUP, Kind.TAG, Kind.GALLERY) +
-            if (AppState.counts.containsKey(Kind.AUDIO)) listOf(Kind.AUDIO) else emptyList()
+        // Same order as the library menu, minus Images and Markers, which have no text to match.
+        Kind.entries.filter { it != Kind.IMAGE && it != Kind.MARKER && (it != Kind.AUDIO || AppState.counts.containsKey(Kind.AUDIO)) }
     }
     LaunchedEffect(q) {
         if (q.isBlank()) {
@@ -273,7 +278,7 @@ fun SearchScreen() {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
             item { PageTitle("Search", if (busy) "Searching…" else "") }
             if (q.isBlank()) {
-                item { Text("Find scenes, performers, studios, groups, tags and galleries.", color = C.muted, modifier = Modifier.padding(horizontal = 16.dp)) }
+                item { Text("Find " + searchKinds(kinds) + ".", color = C.muted, modifier = Modifier.padding(horizontal = 16.dp)) }
             } else if (!busy && results.isEmpty()) {
                 item { Text("Nothing found for “$q”.", color = C.muted, modifier = Modifier.padding(horizontal = 16.dp)) }
             }

@@ -264,16 +264,22 @@ object Stash {
 // Models
 // ---------------------------------------------------------------------------
 
+/**
+ * Library categories, in the same order as the user's Stash menu. Labels follow the
+ * "Stash Vocabulary Labels" plugin on that server, which shows Groups as Authors,
+ * Studios as Franchises and Tags as Characters. Only the labels differ; the GraphQL
+ * names stay Stash's own.
+ */
 enum class Kind(val label: String, val find: String, val list: String, val filterArg: String, val filterType: String) {
     SCENE("Scenes", "findScenes", "scenes", "scene_filter", "SceneFilterType"),
-    PERFORMER("Performers", "findPerformers", "performers", "performer_filter", "PerformerFilterType"),
-    STUDIO("Studios", "findStudios", "studios", "studio_filter", "StudioFilterType"),
-    GROUP("Groups", "findGroups", "groups", "group_filter", "GroupFilterType"),
-    TAG("Tags", "findTags", "tags", "tag_filter", "TagFilterType"),
+    AUDIO("Audio", "findAudios", "audios", "audio_filter", "AudioFilterType"),
+    IMAGE("Images", "findImages", "images", "image_filter", "ImageFilterType"),
+    GROUP("Authors", "findGroups", "groups", "group_filter", "GroupFilterType"),
     MARKER("Markers", "findSceneMarkers", "scene_markers", "scene_marker_filter", "SceneMarkerFilterType"),
     GALLERY("Galleries", "findGalleries", "galleries", "gallery_filter", "GalleryFilterType"),
-    IMAGE("Images", "findImages", "images", "image_filter", "ImageFilterType"),
-    AUDIO("Audio", "findAudios", "audios", "audio_filter", "AudioFilterType");
+    PERFORMER("Performers", "findPerformers", "performers", "performer_filter", "PerformerFilterType"),
+    STUDIO("Franchises", "findStudios", "studios", "studio_filter", "StudioFilterType"),
+    TAG("Characters", "findTags", "tags", "tag_filter", "TagFilterType");
 
     val singular: String
         get() = when (this) {

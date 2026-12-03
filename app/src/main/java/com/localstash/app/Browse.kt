@@ -545,13 +545,13 @@ fun FilterSheet(kind: Kind, parent: Ref?, current: FilterState, onDismiss: () ->
                 }
                 Column {
                     if (kind != Kind.TAG && kind != Kind.AUDIO && parent?.kind != Kind.TAG) {
-                        PickRow("Tags", st.tags) { picking = Kind.TAG }
+                        PickRow(Kind.TAG.label, st.tags) { picking = Kind.TAG }
                     }
                     if ((media || kind == Kind.MARKER) && parent?.kind != Kind.PERFORMER) {
-                        PickRow("Performers", st.performers) { picking = Kind.PERFORMER }
+                        PickRow(Kind.PERFORMER.label, st.performers) { picking = Kind.PERFORMER }
                     }
                     if ((media || kind == Kind.GROUP) && parent?.kind != Kind.STUDIO) {
-                        PickRow("Studios", st.studios) { picking = Kind.STUDIO }
+                        PickRow(Kind.STUDIO.label, st.studios) { picking = Kind.STUDIO }
                     }
                     if (kind == Kind.SCENE) {
                         SwitchRow("Unwatched only", st.unwatched) { st = st.copy(unwatched = it) }

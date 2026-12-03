@@ -441,7 +441,7 @@ fun SceneScreen(entry: Entry, s: Screen.Scene) {
 
                 if (d.performers.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionLabel("Performers", Modifier.padding(horizontal = 16.dp))
+                        SectionLabel(Kind.PERFORMER.label, Modifier.padding(horizontal = 16.dp))
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(d.performers, key = { it.id }) { p ->
                                 Column(
@@ -456,9 +456,9 @@ fun SceneScreen(entry: Entry, s: Screen.Scene) {
                     }
                 }
 
-                RefSection("Groups", d.groups) { Nav.push(Screen.Entity(it)) }
-                RefSection("Tags", d.tags) { Nav.push(Screen.Entity(it)) }
-                RefSection("Galleries", d.galleries) { Nav.push(Screen.Browse(Kind.IMAGE, title = it.name, parent = it)) }
+                RefSection(Kind.GROUP.label, d.groups) { Nav.push(Screen.Entity(it)) }
+                RefSection(Kind.TAG.label, d.tags) { Nav.push(Screen.Entity(it)) }
+                RefSection(Kind.GALLERY.label, d.galleries) { Nav.push(Screen.Browse(Kind.IMAGE, title = it.name, parent = it)) }
 
                 if (d.details.isNotBlank()) {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

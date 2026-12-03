@@ -25,8 +25,8 @@ android {
         applicationId = "com.localstash.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "2.0.0"
+        versionCode = 21
+        versionName = "2.0.1"
         // Only test builds may talk plain http to the emulator's host loopback.
         buildConfigField("boolean", "ALLOW_LOOPBACK", "false")
     }
