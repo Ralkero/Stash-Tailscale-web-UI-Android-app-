@@ -1,3 +1,13 @@
+# Stash for Android v2.0.1
+
+Installs as an update over v2.0.0; your sign-in and settings are kept.
+
+- Category names now match the library's Stash, which relabels them with the Stash Vocabulary Labels plugin: Groups are shown as **Authors**, Studios as **Franchises** and Tags as **Characters**. This applies to the library menu, page titles, filters, scene pages, detail pages and search. The data the app reads is unchanged.
+- The library menu lists categories in the same order as the Stash menu: Scenes, Audio, Images, Authors, Markers, Galleries, Performers, Franchises, Characters.
+- Search covers audio as well, in the same order.
+
+Tested on a Galaxy S25 Ultra over Tailscale.
+
 # Stash for Android v2.0.0
 
 The app is now a native Android app instead of a WebView wrapper around the Stash web UI. It talks to Stash's GraphQL API directly over Tailscale and needs no extra server.

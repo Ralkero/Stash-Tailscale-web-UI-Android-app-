@@ -1,5 +1,17 @@
 # Stash for Android Release Artifacts
 
+## v2.0.1
+
+- APK: `Stash-v2.0.1.apk`
+- Source: `Stash-Tailscale-web-UI-Android-app-v2.0.1-source.zip`
+- Checksums: `SHA256SUMS.txt`
+
+```text
+3c5ffb51d38c15de9a4b3449c49447731f6bc5d199c533514b84b855b7e08568  Stash-v2.0.1.apk
+```
+
+Category names and order now match the library's Stash menu: Groups are shown as Authors, Studios as Franchises and Tags as Characters. Signed with the same certificate as v2.0.0, so it installs as an update.
+
 ## v2.0.0
 
 - APK: `Stash-v2.0.0.apk`
