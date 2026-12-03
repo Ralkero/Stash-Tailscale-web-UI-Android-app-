@@ -86,6 +86,10 @@ object Prefs {
     var trackActivity: Boolean
         get() = sp.getBoolean("trackActivity", true)
         set(v) = sp.edit().putBoolean("trackActivity", v).apply()
+    /** Scenes grid cell width in dp; 0 means the detail list. */
+    var sceneCell: Float
+        get() = sp.getFloat("sceneCell", 156f)
+        set(v) = sp.edit().putFloat("sceneCell", v).apply()
     var savedFilters: String
         get() = sp.getString("savedFilters", "[]") ?: "[]"
         set(v) = sp.edit().putString("savedFilters", v).apply()
@@ -309,6 +313,11 @@ data class Item(
     val seconds: Double = 0.0,
     val full: String? = null,
     val favorite: Boolean = false,
+    // Scene detail-list columns.
+    val studio: String = "",
+    val res: String = "",
+    val size: Long = 0,
+    val date: String = "",
 )
 
 data class Page(val count: Int, val items: List<Item>)
@@ -379,6 +388,8 @@ data class Marker(val id: String, val title: String, val seconds: Double, val im
 data class SceneDetail(
     val id: String,
     val title: String,
+    /** The title as stored in Stash; [title] falls back to the file name when this is blank. */
+    val rawTitle: String,
     val details: String,
     val date: String,
     val rating100: Int?,
@@ -392,6 +403,8 @@ data class SceneDetail(
     val performers: List<Item>,
     val tags: List<Ref>,
     val groups: List<Ref>,
+    /** Each author's position for this scene, kept when the author list is edited. */
+    val groupIndex: Map<String, Int?>,
     val galleries: List<Ref>,
     val markers: List<Marker>,
 )
@@ -428,9 +441,10 @@ fun scenes(n: Int): String = plural(n, "scene")
 
 fun fmtCount(n: Int): String = "%,d".format(n)
 
-private fun fmtSize(bytes: Long): String = when {
+fun fmtSize(bytes: Long): String = when {
     bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1L shl 30).toDouble())
     bytes >= 1L shl 20 -> "%.0f MB".format(bytes / (1L shl 20).toDouble())
+    bytes >= 1L shl 10 -> "%.0f KB".format(bytes / (1L shl 10).toDouble())
     else -> "$bytes B"
 }
 
@@ -452,7 +466,8 @@ object Repo {
     val sorts: Map<Kind, List<Pair<String, String>>> = mapOf(
         Kind.SCENE to listOf(
             "created_at" to "Added", "date" to "Date", "title" to "Title", "duration" to "Length",
-            "rating" to "Rating", "last_played_at" to "Last played", "play_count" to "Plays", "random" to "Random",
+            "rating" to "Rating", "last_played_at" to "Last played", "play_count" to "Plays",
+            "resolution" to "Resolution", "filesize" to "Size", "random" to "Random",
         ),
         Kind.PERFORMER to listOf(
             "name" to "Name", "scenes_count" to "Scenes", "created_at" to "Added", "rating" to "Rating", "random" to "Random",
@@ -478,7 +493,7 @@ object Repo {
     }
 
     private val fields: Map<Kind, String> = mapOf(
-        Kind.SCENE to "id title date resume_time play_count files{basename width height duration} paths{screenshot} studio{name}",
+        Kind.SCENE to "id title date resume_time play_count files{basename width height duration size} paths{screenshot} studio{name}",
         Kind.PERFORMER to "id name disambiguation favorite image_path scene_count",
         Kind.STUDIO to "id name favorite image_path scene_count",
         Kind.GROUP to "id name date front_image_path scene_count",
@@ -562,6 +577,10 @@ object Repo {
                     badge = if (dur > 0) fmtDuration(dur) else "",
                     progress = if (dur > 0 && resume > 0) (resume / dur).toFloat().coerceIn(0f, 1f) else 0f,
                     seconds = dur,
+                    studio = o.obj("studio")?.str("name").orEmpty(),
+                    res = resLabel(f?.optInt("width") ?: 0, f?.optInt("height") ?: 0),
+                    size = f?.optLong("size") ?: 0,
+                    date = o.str("date"),
                 )
             }
             Kind.PERFORMER -> Item(
@@ -668,7 +687,7 @@ object Repo {
             "query(\$id:ID!){findScene(id:\$id){id title details date rating100 resume_time director" +
                 " files{basename width height duration video_codec size} paths{screenshot}" +
                 " studio{id name} performers{id name image_path} tags{id name}" +
-                " groups{group{id name}} galleries{id title files{basename} folder{path}}" +
+                " groups{group{id name} scene_index} galleries{id title files{basename} folder{path}}" +
                 " scene_markers{id title seconds screenshot primary_tag{name}}}}",
             JSONObject().put("id", id),
         ).obj("findScene") ?: throw StashException("This scene no longer exists")
@@ -678,6 +697,7 @@ object Repo {
         return SceneDetail(
             id = id,
             title = o.str("title").ifBlank { stripExt(f?.str("basename").orEmpty()) }.ifBlank { "Scene $id" },
+            rawTitle = o.str("title"),
             details = o.str("details"),
             date = o.str("date"),
             rating100 = if (o.isNull("rating100")) null else o.optInt("rating100"),
@@ -695,6 +715,9 @@ object Repo {
             },
             tags = o.arr("tags").map { Ref(Kind.TAG, it.str("id"), it.str("name")) },
             groups = o.arr("groups").mapNotNull { it.obj("group") }.map { Ref(Kind.GROUP, it.str("id"), it.str("name")) },
+            groupIndex = o.arr("groups").mapNotNull { g ->
+                g.obj("group")?.str("id")?.let { it to (if (g.isNull("scene_index")) null else g.optInt("scene_index")) }
+            }.toMap(),
             galleries = o.arr("galleries").map {
                 Ref(
                     Kind.GALLERY, it.str("id"),
@@ -779,6 +802,15 @@ object Repo {
 
     suspend fun addPlay(sceneId: String) {
         Stash.gql("mutation(\$id:ID!){sceneAddPlay(id:\$id){count}}", JSONObject().put("id", sceneId))
+    }
+
+    /**
+     * Changes scene metadata. [fields] holds only the SceneUpdateInput fields being changed,
+     * so everything else on the scene is left as it is.
+     */
+    suspend fun updateScene(sceneId: String, fields: JSONObject) {
+        fields.put("id", sceneId)
+        Stash.gql("mutation(\$i:SceneUpdateInput!){sceneUpdate(input:\$i){id}}", JSONObject().put("i", fields))
     }
 
     suspend fun rate(sceneId: String, rating100: Int?) {

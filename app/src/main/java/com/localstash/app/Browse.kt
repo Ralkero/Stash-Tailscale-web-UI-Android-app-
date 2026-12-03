@@ -219,16 +219,19 @@ fun Thumb(item: Item, modifier: Modifier = Modifier, corner: Dp = 12.dp) {
 }
 
 @Composable
-fun ItemCard(item: Item, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Thumb(item, Modifier.fillMaxWidth().aspectRatio(ratio(item.kind)))
-        if (item.kind != Kind.IMAGE) {
+fun ItemCard(item: Item, modifier: Modifier = Modifier, cell: Float = 156f, onClick: () -> Unit) {
+    // Small thumbnails get a single short caption line, the smallest none at all.
+    val small = cell < 120f
+    Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 6.dp)) {
+        Thumb(item, Modifier.fillMaxWidth().aspectRatio(ratio(item.kind)), corner = if (small) 8.dp else 12.dp)
+        if (item.kind != Kind.IMAGE && cell >= 90f) {
             Column(Modifier.padding(horizontal = 2.dp)) {
                 Text(
-                    item.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    item.title, fontSize = if (small) 12.sp else 14.sp, fontWeight = FontWeight.SemiBold,
+                    lineHeight = if (small) 15.sp else 18.sp,
+                    maxLines = if (small) 1 else 2, overflow = TextOverflow.Ellipsis,
                 )
-                if (item.subtitle.isNotBlank()) {
+                if (item.subtitle.isNotBlank() && !small) {
                     Text(item.subtitle, fontSize = 12.sp, color = C.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -267,18 +270,34 @@ fun BrowseGrid(
     }
     LaunchedEffect(nearEnd, model.items.size, model.loading) { if (nearEnd && model.items.isNotEmpty()) model.loadMore() }
 
-    PullToRefreshBox(isRefreshing = model.refreshing, onRefresh = { model.reload(userPulled = true) }, modifier = Modifier.fillMaxSize()) {
+    // Scene grids resize with a pinch and turn into a detail list below the smallest size.
+    val zoomable = model.kind == Kind.SCENE
+    LaunchedEffect(Unit) { if (zoomable) SceneZoom.load() }
+    val list = zoomable && SceneZoom.isList
+    val cell = if (zoomable && !list) SceneZoom.cell else minCell(model.kind).value
+    val small = cell < 120f
+    val zoom = if (zoomable) Modifier.pinchToZoom(SceneZoom::begin, SceneZoom::scale, SceneZoom::end) else Modifier
+
+    PullToRefreshBox(isRefreshing = model.refreshing, onRefresh = { model.reload(userPulled = true) }, modifier = Modifier.fillMaxSize().then(zoom)) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minCell(model.kind)),
+            columns = if (list) GridCells.Fixed(1) else GridCells.Adaptive(cell.dp),
             state = grid,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (model.kind == Kind.IMAGE) 12.dp else 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (small) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(
+                when {
+                    list -> 0.dp
+                    small || model.kind == Kind.IMAGE -> 10.dp
+                    else -> 16.dp
+                }
+            ),
         ) {
             if (header != null) item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header() }
+            if (list) item(key = "columns", span = { GridItemSpan(maxLineSpan) }) { SceneListHeader(model) }
             itemsIndexed(model.items, key = { _, it -> it.id }) { i, it ->
-                ItemCard(it) { openItem(it, model, i) }
+                if (list) SceneListRow(it) { openItem(it, model, i) }
+                else ItemCard(it, cell = cell) { openItem(it, model, i) }
             }
             item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
                 val err = model.error

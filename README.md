@@ -12,6 +12,8 @@ The last wrapper release is [v1.8.0](https://github.com/Ralkero/Stash-Tailscale-
 - **A page per category.** Each category opens its own page with its own grid, sorting, search and filters. Performers, franchises, characters and authors open a detail page with tabs for their scenes, galleries, images and so on.
 - **Category names.** The app uses the names from the library's Stash Vocabulary Labels plugin: Stash's Groups are shown as Authors, Studios as Franchises and Tags as Characters. Only the labels differ; the app still reads Stash's own groups, studios and tags. They are set in `Kind` in `Data.kt`.
 - **Home.** Continue watching, recently added scenes, and filters you have pinned with "Save to Home".
+- **Thumbnail size.** On scene lists, pinch to change thumbnail size, from one large thumbnail per row down to several small ones. Pinch once more past the smallest size for a detail list (name, length, resolution, size, plus date on wide screens), like a file manager's details view; tap a column heading to sort by it. Spread your fingers to go back. The size is remembered.
+- **Editing.** On a scene's page, tap the title, franchise, date, details, performers, authors, characters or galleries to change them. Linked items open from their editor. Changes are saved to Stash straight away.
 - **Filters.** Sort order, resolution, rating, tags, performers, studios, unwatched, in progress, has markers, and favourites, depending on the category.
 - **Search.** One search across scenes, audio, authors, galleries, performers, franchises and characters.
 - **Player.** Quality (Source, plus Stash transcodes below the file's own resolution), speed, and sizing (Fit, Fill / crop, Zoom 110%, Zoom 125%, Stretch). These choices carry over to the next video while the app is open. Fullscreen is immersive and rotates for landscape videos. Markers are listed under the player and jump to their time. If the phone cannot decode the original file, the app switches to a Stash transcode automatically.
@@ -20,7 +22,7 @@ The last wrapper release is [v1.8.0](https://github.com/Ralkero/Stash-Tailscale-
 - **Images.** Full-screen viewer with swipe between images, pinch and double-tap zoom.
 - **Audio.** A mini-player above the dock keeps playing while you browse (on servers with native audio support).
 
-Not in the app: editing metadata, scanning and other tasks, plugins, and Stash's settings. Settings has an "Open Stash web UI in browser" entry for those.
+Not in the app: editing anything other than scene metadata, scanning and other tasks, plugins, and Stash's settings. Settings has an "Open Stash web UI in browser" entry for those.
 
 ## Edge swipe and Android's back gesture
 

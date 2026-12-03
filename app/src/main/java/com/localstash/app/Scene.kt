@@ -7,6 +7,18 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -153,6 +165,7 @@ fun SceneScreen(entry: Entry, s: Screen.Scene) {
     var controlsShown by remember { mutableStateOf(true) }
     var rating by remember { mutableStateOf<Int?>(null) }
     var rateOpen by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Field?>(null) }
 
     fun saveRating(next: Int?) {
         val before = rating
@@ -218,7 +231,7 @@ fun SceneScreen(entry: Entry, s: Screen.Scene) {
     }
 
     // Save resume position to Stash while playing, and count the play once.
-    LaunchedEffect(detail) {
+    LaunchedEffect(detail != null) {
         val d = detail ?: return@LaunchedEffect
         var watched = 0.0
         var counted = false
@@ -355,6 +368,21 @@ fun SceneScreen(entry: Entry, s: Screen.Scene) {
         return
     }
 
+    val editDetail = detail
+    val editField = editing
+    if (editDetail != null && editField != null) {
+        SceneFieldEditor(editDetail, editField, onDismiss = { editing = null }) {
+            editing = null
+            scope.launch {
+                try {
+                    detail = Repo.scene(s.id).also { entry.store["detail"] = it }
+                } catch (e: StashException) {
+                    notice = AppState.handle(e)
+                }
+            }
+        }
+    }
+
     if (rateOpen) RateDialog(rating, onDismiss = { rateOpen = false }) { rateOpen = false; saveRating(it) }
 
     Frame(dock = {
@@ -392,18 +420,19 @@ fun SceneScreen(entry: Entry, s: Screen.Scene) {
                 return@Column
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                // Everything below the player that comes from Stash's metadata can be tapped to edit it.
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(d.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp, letterSpacing = (-0.3).sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        d.studio?.let { st ->
-                            Text(
-                                st.name, color = C.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { Nav.push(Screen.Entity(st)) }.padding(vertical = 6.dp),
-                            )
-                        }
+                    Text(
+                        d.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp, letterSpacing = (-0.3).sp,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = "Edit title") { editing = Field.Title },
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.Center) {
+                        MetaText(d.studio?.name ?: "+ ${Kind.STUDIO.singular.replaceFirstChar { it.uppercase() }}", d.studio != null, "Edit ${Kind.STUDIO.singular}") { editing = Field.Studio }
+                        MetaText(d.date.ifBlank { "+ Date" }, false, "Edit date") { editing = Field.Date }
                         Text(
-                            listOf(d.date, if (d.duration > 0) fmtDuration(d.duration) else "", d.fileInfo).filter { it.isNotBlank() }.joinToString(" · "),
+                            listOf(if (d.duration > 0) fmtDuration(d.duration) else "", d.fileInfo).filter { it.isNotBlank() }.joinToString(" · "),
                             color = C.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(vertical = 10.dp),
                         )
                     }
                     notice?.let { Text(it, color = C.muted, fontSize = 12.sp, lineHeight = 17.sp) }
@@ -439,13 +468,24 @@ fun SceneScreen(entry: Entry, s: Screen.Scene) {
                     }
                 }
 
-                if (d.performers.isNotEmpty()) {
+                run {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SectionLabel(Kind.PERFORMER.label, Modifier.padding(horizontal = 16.dp))
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            item(key = "add") {
+                                Column(
+                                    Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Edit performers") { editing = Field.Performers },
+                                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(Modifier.size(68.dp).clip(CircleShape).border(1.dp, C.line, CircleShape), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Add, null, tint = C.muted)
+                                    }
+                                    Text(if (d.performers.isEmpty()) "Add" else "Edit", fontSize = 12.sp, color = C.muted)
+                                }
+                            }
                             items(d.performers, key = { it.id }) { p ->
                                 Column(
-                                    Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable { openItem(p) },
+                                    Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Edit performers") { editing = Field.Performers },
                                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Thumb(p, Modifier.size(68.dp), corner = 34.dp)
@@ -456,16 +496,22 @@ fun SceneScreen(entry: Entry, s: Screen.Scene) {
                     }
                 }
 
-                RefSection(Kind.GROUP.label, d.groups) { Nav.push(Screen.Entity(it)) }
-                RefSection(Kind.TAG.label, d.tags) { Nav.push(Screen.Entity(it)) }
-                RefSection(Kind.GALLERY.label, d.galleries) { Nav.push(Screen.Browse(Kind.IMAGE, title = it.name, parent = it)) }
+                EditableSection(Kind.GROUP.label, d.groups, "Add ${Kind.GROUP.singular}") { editing = Field.Groups }
+                EditableSection(Kind.TAG.label, d.tags, "Add ${Kind.TAG.singular}") { editing = Field.Tags }
+                EditableSection(Kind.GALLERY.label, d.galleries, "Add gallery") { editing = Field.Galleries }
 
-                if (d.details.isNotBlank()) {
-                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel("Details")
-                        Text(d.details, fontSize = 14.sp, lineHeight = 21.sp, color = C.text.copy(alpha = 0.88f))
-                    }
+                Column(
+                    Modifier.fillMaxWidth().clickable(onClickLabel = "Edit details") { editing = Field.Details }.padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionLabel("Details")
+                    if (d.details.isNotBlank()) Text(d.details, fontSize = 14.sp, lineHeight = 21.sp, color = C.text.copy(alpha = 0.88f))
+                    else Text("+ Add details", fontSize = 14.sp, color = C.muted)
                 }
+                Text(
+                    "Tap any detail to change it. Open a performer, ${Kind.TAG.singular} or other item from its editor.",
+                    fontSize = 12.sp, color = C.muted, modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
         }
     }
@@ -499,14 +545,12 @@ private fun RateDialog(current: Int?, onDismiss: () -> Unit, onRate: (Int?) -> U
 }
 
 @Composable
-private fun RefSection(label: String, refs: List<Ref>, onClick: (Ref) -> Unit) {
-    if (refs.isEmpty()) return
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel(label)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            refs.forEach { r -> Pill(r.name) { onClick(r) } }
-        }
-    }
+private fun MetaText(text: String, accent: Boolean, label: String, onClick: () -> Unit) {
+    Text(
+        text, color = if (accent) C.accent else C.muted, fontSize = 14.sp,
+        fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClickLabel = label, role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+    )
 }
 
 @Composable
@@ -546,4 +590,213 @@ private fun OptionMenu(label: String, value: String, compact: Boolean, options: 
         }
     }
     if (!compact) Spacer(Modifier.width(0.dp))
+}
+
+// ---------------------------------------------------------------------------
+// Metadata editing
+// ---------------------------------------------------------------------------
+
+/** Which piece of scene metadata is being edited. */
+enum class Field { Title, Date, Details, Studio, Performers, Groups, Tags, Galleries }
+
+private fun Field.kind(): Kind? = when (this) {
+    Field.Studio -> Kind.STUDIO
+    Field.Performers -> Kind.PERFORMER
+    Field.Groups -> Kind.GROUP
+    Field.Tags -> Kind.TAG
+    Field.Galleries -> Kind.GALLERY
+    else -> null
+}
+
+private fun Field.current(d: SceneDetail): List<Ref> = when (this) {
+    Field.Studio -> listOfNotNull(d.studio)
+    Field.Performers -> d.performers.map { Ref(Kind.PERFORMER, it.id, it.title) }
+    Field.Groups -> d.groups
+    Field.Tags -> d.tags
+    Field.Galleries -> d.galleries
+    else -> emptyList()
+}
+
+/** The SceneUpdateInput fields that set this field to [refs]. */
+private fun Field.input(d: SceneDetail, refs: List<Ref>): JSONObject {
+    val ids = JSONArray(refs.map { it.id })
+    return when (this) {
+        Field.Studio -> JSONObject().put("studio_id", refs.firstOrNull()?.id ?: JSONObject.NULL)
+        Field.Performers -> JSONObject().put("performer_ids", ids)
+        Field.Tags -> JSONObject().put("tag_ids", ids)
+        Field.Galleries -> JSONObject().put("gallery_ids", ids)
+        Field.Groups -> JSONObject().put("groups", JSONArray(refs.map { r ->
+            JSONObject().put("group_id", r.id).put("scene_index", d.groupIndex[r.id] ?: JSONObject.NULL)
+        }))
+        else -> JSONObject()
+    }
+}
+
+private val datePattern = Regex("""\d{4}-\d{2}-\d{2}""")
+
+/** Opens the right editor for [field] and saves the result to Stash. */
+@Composable
+fun SceneFieldEditor(d: SceneDetail, field: Field, onDismiss: () -> Unit, onSaved: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    fun save(input: JSONObject) {
+        saving = true
+        error = null
+        scope.launch {
+            try {
+                Repo.updateScene(d.id, input)
+                onSaved()
+            } catch (e: StashException) {
+                error = "Could not save: ${AppState.handle(e)}"
+            }
+            saving = false
+        }
+    }
+    when (field) {
+        Field.Title -> TextFieldDialog("Title", d.rawTitle, false, "Leave empty to show the file name", error, saving, onDismiss) {
+            save(JSONObject().put("title", it.trim()))
+        }
+        Field.Date -> TextFieldDialog("Date", d.date, false, "YYYY-MM-DD, or empty for no date", error, saving, onDismiss) {
+            val v = it.trim()
+            if (v.isNotEmpty() && !datePattern.matches(v)) error = "Use the form 2024-05-31."
+            else save(JSONObject().put("date", if (v.isEmpty()) JSONObject.NULL else v))
+        }
+        Field.Details -> TextFieldDialog("Details", d.details, true, "", error, saving, onDismiss) {
+            save(JSONObject().put("details", it.trim()))
+        }
+        else -> RefEditorDialog(
+            kind = field.kind()!!,
+            initial = field.current(d),
+            single = field == Field.Studio,
+            error = error, saving = saving,
+            onDismiss = onDismiss,
+            onOpen = { r ->
+                onDismiss()
+                if (r.kind == Kind.GALLERY) Nav.push(Screen.Browse(Kind.IMAGE, title = r.name, parent = r))
+                else Nav.push(Screen.Entity(r))
+            },
+        ) { refs -> save(field.input(d, refs)) }
+    }
+}
+
+@Composable
+private fun TextFieldDialog(
+    label: String, initial: String, multiline: Boolean, hint: String, error: String?, saving: Boolean,
+    onDismiss: () -> Unit, onSave: (String) -> Unit,
+) {
+    // Cursor starts at the end, ready to add to or delete from the current value.
+    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
+    val text = value.text
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = C.card,
+        title = { Text("Edit ${label.lowercase()}") },
+        text = {
+            OutlinedTextField(
+                value, { value = it }, label = { Text(label) },
+                trailingIcon = if (text.isEmpty()) null else {
+                    { IconButton({ value = TextFieldValue("") }) { Icon(Icons.Rounded.Close, "Clear ${label.lowercase()}", tint = C.muted) } }
+                },
+                singleLine = !multiline, minLines = if (multiline) 4 else 1, maxLines = if (multiline) 10 else 1,
+                isError = error != null,
+                supportingText = { (error ?: hint).takeIf { it.isNotEmpty() }?.let { Text(it) } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(enabled = !saving && text != initial, onClick = { onSave(text) }) { Text(if (saving) "Saving…" else "Save") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+    )
+}
+
+/**
+ * Edits a list of linked items (or one, for the franchise). Current values show at the
+ * top with buttons to open or remove each; search below adds more.
+ */
+@Composable
+private fun RefEditorDialog(
+    kind: Kind, initial: List<Ref>, single: Boolean, error: String?, saving: Boolean,
+    onDismiss: () -> Unit, onOpen: (Ref) -> Unit, onSave: (List<Ref>) -> Unit,
+) {
+    var chosen by remember { mutableStateOf(initial) }
+    var q by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Item>>(emptyList()) }
+    LaunchedEffect(q) {
+        if (q.isNotEmpty()) delay(250)
+        try {
+            val sort = if (kind == Kind.GALLERY) "title" else "name"
+            results = Repo.list(kind, FilterState(sort = sort, desc = false, q = q), null, 1, perPage = 30).items
+        } catch (e: StashException) {
+            AppState.handle(e)
+        }
+    }
+    val noun = if (single) kind.singular else kind.label.lowercase()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = C.card,
+        title = { Text(if (single) "Edit ${kind.singular}" else "Edit ${kind.label.lowercase()}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (chosen.isEmpty()) Text("No $noun yet.", color = C.muted, fontSize = 14.sp)
+                Column(Modifier.heightIn(max = 168.dp).verticalScroll(rememberScrollState())) {
+                    chosen.forEach { r ->
+                        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(r.name, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            IconButton({ onOpen(r) }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open ${r.name}", tint = C.muted) }
+                            IconButton({ chosen = chosen - r }) { Icon(Icons.Rounded.Close, "Remove ${r.name}", tint = C.muted) }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (single) "Find a ${kind.singular}" else "Add ${kind.label.lowercase()}") },
+                )
+                LazyColumn(Modifier.fillMaxWidth().height(200.dp)) {
+                    items(results.filter { r -> chosen.none { it.id == r.id } }, key = { it.id }) { item ->
+                        Row(
+                            Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                                val ref = Ref(kind, item.id, item.title)
+                                chosen = if (single) listOf(ref) else chosen + ref
+                            }.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.Add, null, tint = C.accent, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(item.title, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                error?.let { Text(it, color = C.danger, fontSize = 13.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !saving && chosen != initial, onClick = { onSave(chosen) }) { Text(if (saving) "Saving…" else "Save") }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** A heading plus its values as chips, with an Add chip; tapping anything opens the editor. */
+@Composable
+fun EditableSection(label: String, refs: List<Ref>, addLabel: String, onEdit: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel(label)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            refs.forEach { r -> Pill(r.name) { onEdit() } }
+            AddChip(addLabel, onEdit)
+        }
+    }
+}
+
+@Composable
+fun AddChip(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, C.line, RoundedCornerShape(22.dp))
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Add, null, tint = C.muted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 14.sp, color = C.muted)
+    }
 }
